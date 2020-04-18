@@ -11,7 +11,7 @@ Sourceror is made out of these components:
 * IR (intermediate representation) (`ir`)
 * Wasmgen (`wasmgen`)
 * Backend-Wasm (`backend-wasm`)
-* Frontend
+* Frontend-ESTree (`frontend-estree`)
 * Project Standard Library (`projstd`)
 
 ### [[Main Driver]]
