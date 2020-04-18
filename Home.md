@@ -34,9 +34,9 @@ This crate converts the intermediate representation to the WebAssembly binary.  
 
 This crate is also responsible for encoding the garbage collector into the WebAssembly binary.  (As WebAssembly does not provide garbage collection facilities, we need to provide our own.)
 
-### [[Frontend]]
+### [[Frontend-ESTree]]
 
-This crate converts the annotated Source AST to the intermediate representation.  It depends on the IR crate.
+This crate converts the annotated Source AST to the intermediate representation.  It depends on the IR crate.  It also generates explicit closures for function definitions.
 
 ### [[Project Standard Library]]
 
