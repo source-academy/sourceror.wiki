@@ -1,6 +1,6 @@
 # Wasmgen
 
-Wasmgen is a WebAssembly binary encoder.  It is best to illustrate with a simple example:
+Wasmgen is a WebAssembly binary encoder that is able to encode a WebAssembly program in its binary format specified in the [WebAssembly specification](https://webassembly.github.io/spec/core/index.html).  It is best to illustrate with a simple example:
 
 ```rust
 use wasmgen::*;
@@ -125,3 +125,7 @@ let mut wasm_module: WasmModule = wasm_builder.build();
 ```
 
 And now all is perfect &mdash; we have enforced the precedence constraint for imported functions at compilation time.
+
+### Other sections
+
+There are other sections in a WebAssembly binary, including the linear memory, exports, tables, and some other things.  They are simple abstractions over the WebAssembly format, and should be self-explanatory after you read the relevant section of the [WebAssembly specification](https://webassembly.github.io/spec/core/index.html).
