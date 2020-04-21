@@ -4,7 +4,7 @@ This Wiki is intended for developers.  It has been written in the hope that it m
 
 Sourceror contains a few separate components that work together.  Each component is a separate crates organised in a cargo workspace.
 
-## Components:
+## Components
 
 Sourceror is made out of these components:
 * Main Driver (`source-compiler`)
@@ -13,6 +13,10 @@ Sourceror is made out of these components:
 * Backend-Wasm (`backend-wasm`)
 * Frontend-ESTree (`frontend-estree`)
 * Project Standard Library (`projstd`)
+
+#### Dependency structure
+
+<img src="https://user-images.githubusercontent.com/6948096/79852362-22133180-83f9-11ea-9f33-af77fc1d27eb.png" width="400">
 
 ### [[Main Driver]]
 
