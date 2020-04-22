@@ -2,6 +2,8 @@
 
 This Wiki is intended for developers.  It has been written in the hope that it might help future developers navigate through Sourceror's source code.
 
+Sourceror converts a Source ESTree to a WebAssembly binary.  Converton from Source source code to a Source ESTree is not provided by Sourceror.  To compile Source source code to a WebAssembly binary, [Sourceror Driver](https://github.com/source-academy/sourceror-driver) should be used instead.  Sourceror Driver invokes [js-slang](https://github.com/source-academy/js-slang) to convert Source source code into a Source ESTree, and then invokes Sourceror to convert the Source ESTree to a WebAssembly binary.  
+
 Sourceror contains a few separate components that work together.  Each component is a separate crates organised in a cargo workspace.
 
 ## Components
@@ -16,11 +18,17 @@ Sourceror is made out of these components:
 
 #### Dependency structure
 
-<img src="https://user-images.githubusercontent.com/6948096/79852362-22133180-83f9-11ea-9f33-af77fc1d27eb.png" width="400">
+<img src="https://user-images.githubusercontent.com/6948096/80002217-f0ca5c80-84f1-11ea-98e9-589b33d9c889.png" width="400">
+
+#### Sequence diagram
+
+In the following sequence diagram, all actors are Rust modules.  Serde is a third-party serialisation/deserialisation library that can parse JSON.
+
+<img src="https://user-images.githubusercontent.com/6948096/80003034-02f8ca80-84f3-11ea-8abd-d298ae57a5ae.png" >
 
 ### [[Main Driver]]
 
-This is the only crate that depends on `wasm-bindgen` (the crate that emits bindings between the Rust code (that has been compiled to WebAssembly) and JavaScript).  It has only one exported function (`compile()`), which transforms Source AST into a WebAssembly binary.  This component is called the driver because it invokes all the other components to compile the code.
+This is the only crate that depends on `wasm-bindgen` (the crate that emits bindings between the Rust code (that has been compiled to WebAssembly) and JavaScript).  It has only one exported function (`compile()`), which transforms a Source AST (in ESTree) into a WebAssembly binary.  This component is called the driver because it invokes all the other components to compile the code.
 
 ### [[IR]]
 
