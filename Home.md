@@ -24,7 +24,7 @@ Sourceror is made out of these components:
 
 In the following sequence diagram, all actors are Rust modules.  Serde is a third-party serialisation/deserialisation library that can parse JSON.
 
-<img src="https://user-images.githubusercontent.com/6948096/80003034-02f8ca80-84f3-11ea-8abd-d298ae57a5ae.png" >
+<img src="https://user-images.githubusercontent.com/6948096/80004788-58ce7200-84f5-11ea-9638-97e4998eb64b.png" >
 
 ### [[Main Driver]]
 
