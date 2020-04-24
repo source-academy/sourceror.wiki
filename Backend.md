@@ -120,14 +120,58 @@ The WebAssembly feature support is expected to be detected JavaScript code on th
 
 The main part of the backend is in `lib.rs` and `func.rs`, so you should probably start from there to get an idea of what the backend does.
 
-### Main concepts (root and `func` module)
+### Main concepts (crate root)
 
 The crate root (`lib.rs`) sets up most of the miscellaneous sections in the WebAssembly binary, such as:
 * the imported function to call for runtime errors
 * imported functions requested by library code (currently not used until Sourceror gains module/import support)
 * global variable for unprotected stack pointer
 * string pool
-* memory manager (fixed parts)
+* memory manager construction
+
+We are left with translating functions, and this is the most important part of the backend.
+
+### Function conversion (`func` module)
+
+Converting IR functions to WebAssembly is the bulk of the backend.
+
+Translation is done recursively (depth-first traversal) &mdash every part of an IR function (e.g. blocks, statements, expressions) can be encoded independently of its nesting location (with a few caveats that can be abstracted away, mentioned below)).  In other words, we can generate the instructions that correspond to each part of an IR function by knowing only information about that part itself.  This lends nicely to a recursive depth-first traversal of the tree that the IR function represents.  The translation converts the tree into a sequence of instructions (encoded as an array by Wasmgen).
+
+Most of the code in this module is dedicated to translating every kind of statement and expression into the corresponding instruction sequence.  They should be mostly self-explanatory when you read the code.
+
+#### Meaning of comments
+
+Throughout the backend, you will see comments like this one:
+
+```
+// net wasm stack: [source_type] -> [target_type]
+encode_widening_operation(target_type, source_type, scratch, expr_builder);
+```
+
+The comment tells us how the function will change the protected stack.  In this case, this function will pop a value with type `source_type` from the protected stack, and push a value with type `target_type` onto the stack.  Note that `source_type` and `target_type` here refer to IR types &mdash; they may expand to a sequence of types in WebAssembly (for example, Any expands to i32 (tag) + i64 (data), and Undefined expands to nothing).  By convention, for IR types that expand to more than one WebAssembly type, the part that has lower addresses in linear memory is placed at the top of the stack (so for Any, the i64 will be pushed into the protected stack before the i32).
+
+There are also functions that change multiple items on the protected stack, like this one:
+
+```
+// net wasm stack: [return_ptr, source_type] -> []
+encode_store_memory(0, target_type, source_type, scratch, expr_builder);
+```
+
+By convention, the top of the protected stack is on the right.  So in the above example, `return_ptr` is pushed on the stack before `source_type`.  (We use types and values interchangeably for the comment &mdash; when we say `return_ptr` is on the stack, we of course expect the stack to contain a value that is of the type of `return_ptr`.)
+
+Until such time Wasmgen gains the ability to track the type of the protected stack at compilation time, we will need to rely on such comments to try to ensure that we don't make mistakes.
+
+#### Tracking state in the depth-first traversal
+
+It is mentioned above that there are a few caveats to encoding function parts independently of their nesting location.  The main issue is the use of local variables.  Recall that local variables are local to functions, not blocks.  This means that all local variables must be declared at the start of a function.
+
+To get around this problem, Wasmgen comes with a stack abstraction over local variable allocation called Scratch.  (It is called as such because it was originally only meant for scratch variables &mdash; the transient local variables that are only used within the code emitted by some things (e.g. when trying to pop the second value from the protected stack, we need to pop the topmost value into a scratch variable, then pop the second value (which is now the topmost value), and then push the scratch variable back onto the protected stack).  At that time, the IR was only able to declare local variables at the start of functions.  However, to make it easier to do optimisations on the IR (by having more expressive variable lifetimes), the IR was changed to be able to declare locals in any block.  This forced us to need to allocate and deallocate local variables at each block.)
+
+Users of Scratch can do two kinds of operations:
+* allocate a new local variable (`scratch.push_XXX`)
+* deallocate the previously allocated local variable (`scratch.pop_XXX`)
+
+It works as a stack &mdash; variables must be allocated and deallocated in a first-in-last-out (FILO) manner.  There is currently no way (in Scratch) to detect if the caller is not deallocating local variables in the correct order.  Things will just break if the order is wrong.  A fix (currently not implemented) could be to make `push_XXX` into some kind of scope guard, which will deallocate the variable at the end of the enclosing scope; in this case there will be no need to explicitly call `pop_XXX` anymore.
 
 ### Type conversion (`varconv` module)
 
