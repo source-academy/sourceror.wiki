@@ -39,7 +39,7 @@ In WebAssembly, functions are spread over three sections:
 
 Wasmgen exposes a straightforward API to add functions; it does the appropriate additions to all three sections under the hood.
 
-Adding a function is a two-step process - you have to first _register_ the function, the _commit_ it.  Usually the encoding of instructions happens between the register step and the commit step, but it is not strictly necessary.
+Adding a function is a two-step process - you have to first _register_ the function, then _commit_ it.  Usually the encoding of instructions happens between the register step and the commit step, but it is not strictly necessary.
 
 We first create a type signature for the function:
 ```rust
