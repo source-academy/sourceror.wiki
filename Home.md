@@ -40,7 +40,7 @@ Most optimisations also operate on the intermediate representation, and are part
 
 This crate provides an ergonomic interface for constructing a WebAssembly binary.  It mostly follows the binary format described in the [WebAssembly specification](https://webassembly.github.io/spec/core/binary/index.html).  It also provides an interface for encoding instructions into a byte sequence.  This crate is a general-purpose WebAssembly binary format encoder, and can be used on its own in other projects.
 
-### [[Backend-Wasm]]
+### [[Backend-Wasm|Backend]]
 
 This crate converts the intermediate representation to the WebAssembly binary.  It depends on the IR and Wasmgen crates.  It only has one function in its public API, and that function drives the whole encoding process.
 
