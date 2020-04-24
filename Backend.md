@@ -173,6 +173,16 @@ Users of Scratch can do two kinds of operations:
 
 It works as a stack &mdash; variables must be allocated and deallocated in a first-in-last-out (FILO) manner.  There is currently no way (in Scratch) to detect if the caller is not deallocating local variables in the correct order.  Things will just break if the order is wrong.  A fix (currently not implemented) could be to make `push_XXX` into some kind of scope guard, which will deallocate the variable at the end of the enclosing scope; in this case there will be no need to explicitly call `pop_XXX` anymore.
 
+With this abstraction, we can simply pass a reference to the Scratch object when doing the depth-first traversal.
+
+#### Context
+
+There are two objects passed to every encoding function in `func.rs`.  They are `EncodeContext` and `MutContext`.
+
+`EncodeContext` contains everything that will not change throughout the depth-first search.  This includes things like function types (for encoding `call` instructions), struct field types, the unprotected stack pointer, and some other things.  `EncodeContext` is [Copy](https://doc.rust-lang.org/std/marker/trait.Copy.html) and so is passed by value into every function of the depth-first search.
+
+`MutContext` contains everything that can change in the depth-first search.  This includes the Scratch instance, the types and associated WebAssembly local variable indices (localidx) of each IR variable encountered from the top of the function until the current scope, and a reference to the WebAssembly module (WasmModule) so that types can be appended to the type section whenever necessary.  It is passed by mutable reference into every function of the depth-first search.
+
 ### Type conversion (`varconv` module)
 
 ### Garbage collector (`gc` module)
