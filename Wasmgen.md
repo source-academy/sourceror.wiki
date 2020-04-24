@@ -24,7 +24,9 @@ The code above creates a WebAssembly binary that contains a single function that
 
 It should be able to encode all things expressible in WebAssembly, including tables, memories, imports, globals, etc.
 
-Wasmgen provides an abstraction for the type section of the WebAssembly binary.  Many of the other sections refer to the type section.  Instead of adding types into the type section separately, the type section is fully abstracted away &mdash; instructions and entities that usually store a type index are added by passing the actual type (as a list of WebAssembly value types (i.e. i32, i64, f32, f64)).
+### Abstraction of type section
+
+Wasmgen provides an abstraction for the type section of the WebAssembly binary.  Many of the other sections refer to the type section.  Instead of adding types into the type section separately, the type section is fully abstracted away &mdash; instructions and entities that usually store a type index are added by passing the actual type (as a list of WebAssembly value types (i.e. i32, i64, f32, f64)).  Users of Wasmgen should never need to directly access the type section.
 
 ## Encoding things
 
