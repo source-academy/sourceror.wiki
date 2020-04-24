@@ -125,7 +125,9 @@ The main part of the backend is in `lib.rs` and `func.rs`, so you should probabl
 The crate root (`lib.rs`) sets up most of the miscellaneous sections in the WebAssembly binary, such as:
 * the imported function to call for runtime errors
 * imported functions requested by library code (currently not used until Sourceror gains module/import support)
-* global stack pointer
+* global variable for unprotected stack pointer
+* string pool
+* memory manager (fixed parts)
 
 ### Type conversion (`varconv` module)
 
