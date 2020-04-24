@@ -183,6 +183,8 @@ There are two objects passed to every encoding function in `func.rs`.  They are 
 
 `MutContext` contains everything that can change in the depth-first search.  This includes the Scratch instance, the types and associated WebAssembly local variable indices (localidx) of each IR variable encountered from the top of the function until the current scope, and a reference to the WebAssembly module (WasmModule) so that types can be appended to the type section whenever necessary.  It is passed by mutable reference into every function of the depth-first search.
 
+[TODO: diagram with `mutctx.local_map` and `mutctx.wasm_local_map`]
+
 ### Type conversion (`varconv` module)
 
 ### Garbage collector (`gc` module)
