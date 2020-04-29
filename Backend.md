@@ -222,3 +222,68 @@ Pops the WebAssembly values representing the given IR value from the stack, conv
 This is used when encoding expressions such as the condition of an if-statement, where we need to assert the type of the given expression before converting it to a boolean type.
 
 ### Garbage collector (`gc` module)
+
+The `HeapManager` trait at the root of this module defines the interface between the GC implementation and the rest of the backend.  There is some amount of documentation in the source file itself.
+
+The following functions are defined by `HeapManager` ('`...`' indicates parameters not shown for brevity):
+* `fn initial_heap_size() -> u32`
+* `// net wasm stack: [] -> [i32(ptr)]`  
+  `fn encode_fixed_allocation(&self, ir_vartype: ir::VarType, ...);
+* `// net wasm stack: [i32(num_bytes)] -> [i32(ptr)]`  
+  `fn encode_dynamic_allocation(&self, ir_vartype: ir::VarType, ...);
+* `// net wasm stack: [] -> []`  
+  `fn encode_local_roots_prologue(&self, local_types: &[ir::VarType], ...);
+* `// net wasm stack: [] -> []`  
+  `fn encode_local_roots_epilogue(&self, local_types: &[ir::VarType], ...);
+* `// net wasm stack: [] -> []`  
+  `fn encode_local_root_read(&self, local_root: (ir::VarType, wasmgen::LocalIdx), ...);
+* `// net wasm stack: [] -> []`  
+  `fn encode_local_root_write(&self, local_root: (ir::VarType, wasmgen::LocalIdx), ...);
+* `// net wasm stack: [] -> []`  
+  `fn encode_local_roots_init(&self, local_types: &[ir::VarType], ...);
+
+#### Initial heap size
+
+The `initial_heap_size()` function returns the initial size of the memory that should be pre-committed for the heap manager when the WebAssembly module is instantiated.  This allows the backend to figure out the proper amount of space to originally commit for the linear memory, and this value is encoded in the WebAssembly binary itself.  Note that the units of the value returned by the `initial_heap_size()` function is in _pages_, which have a specific size in WebAssembly regardless of the host system.
+
+#### Encoding allocations
+
+`encode_fixed_allocation()` and `encode_dynamic_allocation()` emits the WebAssembly instructions that make a fixed or dynamic allocation respectively.  A fixed allocation is one that has a fixed compile-time size (i.e. a Struct).  A dynamic allocation is one whose size is only known at runtime (i.e. a String or Array (unimplemented)).  Note that the `i32(num_bytes)` for the dynamic allocation is the exact number of characters in the String (or elements in the Array) &mdash; it includes neither the additional bytes to store the length, nor the padding bytes to round up to a multiple of 4 bytes.  It is the responsibility of the GC implementation to add the length and the padding bytes.  (The GC is required to ensure that all allocations return a pointer that is a multiple of 4, because all other code emitted in the backend assumes this.)  It is roughly equivalent of the `new` keyword in Java or C#.
+
+#### The GC roots stack
+
+Most GC implementations need a set of objects that are defined to be _reachable_, and that is where the reachability search starts from.  It is sometimes known as the _roots_ from which to do the search.  This set of objects contains precisely every object referenced by a local variable in any scope in the call stack from the entry point (i.e. the main function) until the current point of execution.  Hence, we can store copies of these references in a stack, and push/pop them at the start/end of their lifetimes.  This stack defines the roots from which to do the search, and is called the GC roots stack.  The heap manager implementation sets aside part of the linear memory that it owns for this stack.
+
+It should be noted that we cannot directly walk the local variables when running the garbage collector, because local variables in WebAssembly cannot be accessed by inner frames of the call stack (the call stack is inaccessible to WebAssembly).
+
+Recall that local variables are usually stored in registers, while the GC roots stack is stored in linear memory, and hence in addressable memory (or some cache of it).  In order to mitigate significant slowness due to accessing the linear memory, the current design defers writing local variables to the GC roots stack until absolutely necessary.
+
+When is it absolutely necessary?  It might be tempting to say that it is necessary whenever we make a fixed or dynamic allocation.  But that is not entirely true.  It is actually only necessary if the allocation will trigger a run of the garbage collector (e.g. when it runs out of free space).  Since making an allocation does not call a separate function (unless the garbage collector is triggered), the local variables of the current function are still accessible when making the allocation.  Hence, we can actually _try_ to make the allocation first, and only write the local variables to the GC roots stack if the allocation fails.  The garbage collector is meant to run very rarely (as compared to the total number of allocations made), so this allows us to elide writing to the linear memory almost all the time.  This is precisely what our backend does &mdash `encode_fixed_allocation()` and `encode_dynamic_allocation()` have additional parameters to specify the local variables to be written to the GC roots stack _if_ allocation fails.
+
+Depending on the heap manager implementation, objects may be moved around in memory, so the values of the local variables submitted to the GC roots stack might change.  If objects are moved around, the heap manager has the responsibility to update the local variables before returning from `encode_fixed_allocation()` or `encode_dynamic_allocation()`.  (Note: There may be a bug where intermediate results of expressions may not be submitted to the GC roots stack.  For example: `("a" + "b") + ("c" + "d");` &mdash; the string "ab" is calculated first and resides in the heap manager, but the concatenation of "c" and "d" might trigger the garbage collector, in which case the "ab" string might get lost.  A test case that triggers this bug would be appreciated.)
+
+There is a second place where it is absolutely necessary to write local variables to the GC roots stack &mdash; before calling any function that might allocate memory.  This is because once the call is made, the callee will be unable to access the caller's local variables.  To write local variables to the GC roots stack, `encode_local_roots_prologue()` should be used.  To pop the values from the GC roots stack back to local variables after a function call, `encode_local_roots_epilogue()` should be used.  On a heap manager implementation that does not move objects around (e.g. mark-and-sweep), `encode_local_roots_epilogue()` should be a no-op.  Currently, determining if a function might allocate memory is unimplemented, so `encode_local_roots_prologue()` and `encode_local_roots_epilogue()` is invoked for all function calls.
+
+It is wasteful to write to linear memory and read it back on every function call, especially if in a tight loop.  Ideally, if there is a local variable declared outside of a loop and the loop is executed at least once, it should be pushed onto the GC roots stack once before the start of loop and popped once after the end of the loop.  If the variable is accessed within the loop, the functions `encode_local_root_read()` and `encode_local_root_write()` should be used instead &mdash; they are meant to read and write to the GC roots stack without changing the number of items in the stack.  This is currently not implemented, so `encode_local_root_read()` and `encode_local_root_write()` are currently never used.
+
+Note: Determining if a loop is executed at least once does not actually impose any performance penalty.  This is because a while-loop is already compiled into an instructions that contain a separate code path if there are no iterations (this is consistent with other optimising compilers, as it elides one jump).  For example, using C-like syntax:
+
+```
+while (condition) {
+    do_stuff();
+}
+```
+
+is loosely translated into
+
+```
+if (condition) {
+    do {
+        do_stuff();
+    } while (condition);
+}
+```
+
+#### Initialising references
+
+Local variables in WebAssembly are zero-initialized, but since local variables may be reused (Scratch determines local variable reuse) the content of an uninitialized local variable is generally arbitrary.  The GC will choke if tries to access the object referred to by an uninitialized reference.  To initialize a reference type (so that it can be pushed onto the GC roots stack if necessary), `encode_local_roots_init()` should be used.  Its exact behaviour depends on the heap manager implementation, but on heaps that use a GC roots stack, reference types are typically set to a special value of `-1` (to denote a `null` value), and Any should be set to Unassigned (Note: Leaky doesn't do anything, but there might be a bug since it doesn't set Any to Unassigned.).
