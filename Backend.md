@@ -201,7 +201,9 @@ Pops the WebAssembly values representing the given IR value from the stack, and 
 
 #### Local variable &rightarrow; Protected stack (`encode_load_local()`)
 
-Readsthe IR value from the given locals, and pushes them onto the stack.  The IR value currently can be optionally narrowed, but this may be changed in the future when the `TypeOf` expression is changed to an `IfTypeOf` statement (that acts like `if(TypeOf(x) === v) { const x' = x; ... } else { ... }`).  If narrowing is enabled, it is _unchecked_ &mdash; there are no checks to ensure that the given Any contains the correct variant.
+Reads the IR value from the given locals, and pushes them onto the stack.  The IR value currently can be optionally narrowed, but this may be changed in the future when the `TypeOf` expression is changed to an `IfTypeOf` statement (that acts like `if(TypeOf(x) === v) { const x' = x; ... } else { ... }`).  If narrowing is enabled, it is _unchecked_ &mdash; there are no checks to ensure that the given Any contains the correct variant.
+
+(Note: IfTypeOf guarantees by design that all narrowing conversions are valid, and it aids possible future type inference.)
 
 #### Linear memory &rightarrow; Protected stack (`encode_load_memory()`)
 
