@@ -187,4 +187,36 @@ There are two objects passed to every encoding function in `func.rs`.  They are 
 
 ### Type conversion (`varconv` module)
 
+The `varconv` module contains WebAssembly instruction sequences for moving IR values between the protected stack, local variables, and the linear memory.  It also allows an optional type widening or narrowing.
+
+(Note: Type widening is the conversion of an IR value from a specific type to the Any type.  Type narrowing is the conversion of an IR value from the Any type to a specific type.)
+
+#### Protected stack &rightarrow; Local variable (`encode_store_local()`)
+
+Pops the WebAssembly values representing the given IR value from the stack, and stores them in the given local(s).  The IR value may be optionally widened.
+
+#### Protected stack &rightarrow; Linear memory (`encode_store_memory()`)
+
+Pops the WebAssembly values representing the given IR value from the stack, and writes them to linear memory.  The IR value may be optionally widened.
+
+#### Local variable &rightarrow; Protected stack (`encode_load_local()`)
+
+Readsthe IR value from the given locals, and pushes them onto the stack.  The IR value currently can be optionally narrowed, but this may be changed in the future when the `TypeOf` expression is changed to an `IfTypeOf` statement (that acts like `if(TypeOf(x) === v) { const x' = x; ... } else { ... }`).  If narrowing is enabled, it is _unchecked_ &mdash; there are no checks to ensure that the given Any contains the correct variant.
+
+#### Linear memory &rightarrow; Protected stack (`encode_load_memory()`)
+
+Loads the IR value from the linear memory, and pushes them onto the stack.  The IR value currently can be optionally narrowed, but this may be changed in the future when the `TypeOf` expression is changed to an `IfTypeOf` statement.  If narrowing is enabled, it is _unchecked_ &mdash; there are no checks to ensure that the given Any contains the correct variant.
+
+#### Protected stack &rightarrow; Protected stack (`encode_widening_operation()`)
+
+Pops the WebAssembly values representing the given IR value from the stack, converts it to a wider representation, and pushes it back onto the stack.
+
+This is used when encoding expressions to convert a narrow result (returned by a previous operation) into a wider value (require by the next operation).
+
+#### Protected stack &rightarrow; Protected stack (`encode_narrowing_operation()`)
+
+Pops the WebAssembly values representing the given IR value from the stack, converts it to a narrower representation, and pushes it back onto the stack.  The narrowing is checked &mdash you can specify what should be encoded if the value contained in the Any does not have the expected type.
+
+This is used when encoding expressions such as the condition of an if-statement, where we need to assert the type of the given expression before converting it to a boolean type.
+
 ### Garbage collector (`gc` module)
