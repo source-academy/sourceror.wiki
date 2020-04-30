@@ -6,6 +6,8 @@ Sourceror converts a Source ESTree to a WebAssembly binary.  Converton from Sour
 
 Sourceror contains a few separate components that work together.  Each component is a separate crates organised in a cargo workspace.
 
+For issues related to building the NPM package, see the [[Packaging]] wiki page instead.
+
 ## Components
 
 Sourceror is made out of these components:
