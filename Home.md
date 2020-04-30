@@ -32,7 +32,7 @@ In the following sequence diagram, all actors are Rust modules.  Serde is a thir
 
 This is the only crate that depends on `wasm-bindgen` (the crate that emits bindings between the Rust code (that has been compiled to WebAssembly) and JavaScript).  It has only one exported function (`compile()`), which transforms a Source AST (in ESTree) into a WebAssembly binary.  This component is called the driver because it invokes all the other components to compile the code.
 
-### [[IR]]
+### [[IR|Intermediate Representation]]
 
 The main purpose of this crate is to define an intermediate representation of the program being compiled (see [here](https://github.com/J0/sourceror/blob/master/lib-ir/src/lib.rs)).  This intermediate representation is defined using Rust structs/enums with public fields.  In other words, the struct layout is part of the public API of this component.
 
