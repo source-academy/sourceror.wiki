@@ -34,7 +34,7 @@ This is the only crate that depends on `wasm-bindgen` (the crate that emits bind
 
 ### [[IR|Intermediate Representation]]
 
-The main purpose of this crate is to define an intermediate representation of the program being compiled (see [here](https://github.com/J0/sourceror/blob/master/lib-ir/src/lib.rs)).  This intermediate representation is defined using Rust structs/enums with public fields.  In other words, the struct layout is part of the public API of this component.
+The main purpose of this crate is to define an intermediate representation of the program being compiled (see [here](https://github.com/source-academy/sourceror/blob/master/lib-ir/src/lib.rs)).  This intermediate representation is defined using Rust structs/enums with public fields.  In other words, the struct layout is part of the public API of this component.
 
 Most optimisations also operate on the intermediate representation, and are part of this crate.
 
