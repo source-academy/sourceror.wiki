@@ -18,3 +18,20 @@ The existence of Structs allows us to express local variables that need to be re
 
 Structs may also be useful in the future to implement pairs and arrays.  There is a hope that an "extended" version of Source might be implemented &mdash; one that defines some syntax for creating records in the language.  This would be enabled when compiling libraries, so that pairs (and perhaps some of the stuff in external libraries) can be implemented without any compiler magic.  Source arrays may also be implemented using structs once Sourceror supports builtin raw arrays (a raw array is an unresizeable array, which is kind of like a Java array).  (Note that Source arrays, like JavaScript arrays, need to be automatically growable.)
 
+## Architecture of this crate
+
+In general, the frontend is a depth-first traversal of the ESTree with a "Context" parameter.  The context parameter contains the current map from names to locations, list of environments (i.e. structs that represents some scopes) visible to the current location, logging functionality, and a few other things.
+
+The traversal is designed as methods on the context object (so we kind of do `context.parse_function(estree_func) -> ir::Func`).  This was somewhat of an experiment, on hindsight it might have been better to make the context be an explicit parameter like the design of the backend.  The problem with the current design is that the context object "knows too much" &mdash; it is involved in almost everything.
+
+When entering a scope, names and variables are added to the context; when leaving a scope, those names and variables are removed so the original context is restored.
+
+## Error handling
+
+The error handling is rather messy in this crate.  Errors have a severity level that should be specified.
+
+In general, we want to emit an error as soon as we know that there is an error &mdash; this allows us to provide the most specific information about the error.  As a rule of thumb, if a function returns `Option<T>` for some `T`, it means that no error has been emitted yet (so the caller is free to decide if it is an error).  However, if a function returns `Result<T, Error>` for some `T` (`Error` is an alias for `()`), it means that the error (if any) has already been emitted (so the caller should not emit another error message (though it might emit a note or hint)).
+
+## Synthesising structs
+
+Every scope (i.e. every block) gets its own struct to place local variables in.  Currently, every local variable goes into a struct.  However, it is expected that in the future, only captured variables that require references will be placed in a struct &mdash; other local variables simply exist on their own.  This should lead to significant speed-up in execution.
