@@ -35,3 +35,199 @@ In general, we want to emit an error as soon as we know that there is an error &
 ## Synthesising structs
 
 Every scope (i.e. every block) gets its own struct to place local variables in.  Currently, every local variable goes into a struct.  However, it is expected that in the future, only captured variables that require references will be placed in a struct &mdash; other local variables simply exist on their own.  This should lead to significant speed-up in execution.
+
+## Examples
+
+We use a Source-like pseudocode to show the examples.  In reality, they are encoded in the ESTree format and the IR format respectively.
+
+Functions prefixed with double underscore (`__`) in the examples below are for exposition only.  In reality, there is a separate way of encoding them directly into the IR format.
+
+### Name resolution (mapping names to their locations)
+
+Ignoring the synthesis of structs for simplicity, name resolution looks something like this:
+
+<table>
+<tr> <th>ESTree</th> <th>IR</th> </tr>
+
+<tr>
+
+<td>
+<pre>
+const x = 2;
+const y = x + 5;
+const z = x * y;
+{
+	const ans = z;
+	return ans;
+}
+</pre>
+</td>
+
+<td>
+<pre>
+__locals(3) // register 3 locals
+local#0 = 2;
+local#1 = local#0 + 5;
+local#2 = local#0 * local#1;
+{
+	__locals(1)
+	local#3 = local#2;
+	return local#3;
+}
+</pre>
+</td>
+
+</tr>
+</table>
+
+`__locals(n)` is a magic function that declares `n` locals that live until the end of the current scope.
+
+Each variable name is converted to its location.  The Context is used to maintain a map from name to location, adding/overwriting entries as we enter a scope, and removing/restoring entries as we leave the corresponding scope.
+
+### Synthesising structs for locals in a scope
+
+When we need to synthesise structs to place locals (because these locals might need to be referenced by a closure), we do something like this:
+
+<table>
+<tr> <th>ESTree</th> <th>IR</th> </tr>
+
+<tr>
+
+<td>
+<pre>
+let x = 2;
+const f = (y) => {
+	return x + y;
+}
+x = 3;
+f(10); // should return 13
+</pre>
+</td>
+
+<td>
+<pre>
+__locals(1) // register 1 local
+// make new record with two fields on heaplocal#0 = __alloc_object(2);
+local#0.field#0 = 2;
+local#0.field#1 = __make_func(local#0, …)
+local#0.field#0 = 3;
+__call(local#0.field#1, 10);
+</pre>
+</td>
+
+</tr>
+</table>
+
+`__make_func()` is a magic function that will return a function with its closure.  So `local#0` is put inside the closure of the function `f`, so that we can refer to `local#0.field#0` from within `f`.
+
+Since the heap is garbage collected, the object referenced by `local#0` will live for as long as the value returned by `__make_func()` lives.
+
+### Synthesising closures
+
+When a function (e.g. `(y) => { return x + y; }`) is parsed, a Function is created, and it is a pack containing a function pointer and a second pointer.  Function is not like a struct &mdash; it is placed directly on the stack and does not have the reference semantics of structs.  The "second pointer" is a type-erased value that will be used as the first parameter when making an indirect call to this Function.  We say that it is type-erased because it is impossible to recover its type (unless the function held by the function pointer has some way of communicating the type back to the caller, or you happen to be using a GC implementation where you can interrogate the type of a value). In theory you can store anything that fits in an i32 in the second pointer (because it is treated as an opaque value until it is passed into the function being called), but currently we only store structs in the second pointer.  Specifically, we synthesise a new struct type for every function definition, and this new struct type contains pointers to all environments referenceable from inside the function.  (In the future, we will not store pointers that we will never use (see the "Synthesising structs" section).)
+
+<table>
+<tr> <th>ESTree</th> <th>IR</th> </tr>
+
+<tr>
+
+<td>
+<pre>
+let x = 2;
+for (let i = 0; i < 10; i = i + 1) {
+	const y = i;
+	const f = (z) => {
+		return x + y * z;
+	}
+}
+</pre>
+</td>
+
+<td>
+<img src="https://user-images.githubusercontent.com/6948096/80908679-718c2280-8d54-11ea-8d62-f95cb57d06e1.png" width="300">
+</td>
+
+</tr>
+</table>
+
+The red boxes represent data that are stored on the stack.  The orange boxes represent data that are stored on the heap.  The white labels on top of each set of orange boxes represent the names of the structs.  Names don't actually exist in the output binary.  Whether each struct type has an "id" in the binary is an implementation detail of the heap manager (GC) and is not accessible to the IR.
+
+In the future, it is hoped that optimisations will allow the IR to be transformed into something like this:
+
+<table>
+<tr> <th>ESTree</th> <th width="300">Box diagram</th> <th>Optimisation</th> </tr>
+
+<tr>
+
+<td>
+<pre>
+let x = 2;
+for (let i = 0; i < 10; i = i + 1) {
+	const y = i;
+	const f = (z) => {
+		return x + y * z;
+	}
+}
+</pre>
+</td>
+
+<td>
+<img src="https://user-images.githubusercontent.com/6948096/80908679-718c2280-8d54-11ea-8d62-f95cb57d06e1.png" width="300">
+</td>
+
+<td>
+None
+</td>
+
+</tr>
+
+<tr>
+
+<td>
+<pre>
+let x = 2;
+for (let i = 0; i < 10; i = i + 1) {
+	const y = i;
+	const f = (z) => {
+		return x + y * z;
+	}
+}
+</pre>
+</td>
+
+<td>
+<img src="https://user-images.githubusercontent.com/6948096/80908827-c41a0e80-8d55-11ea-80c0-fdbe07993bcf.png" width="300">
+</td>
+
+<td>
+<code>y</code> is never modified after the capture point so we can _copy_ the value of <code>y</code> into the closure struct instead of holding a reference to <code>local#1</code>.  We save an indirection when accessing <code>y</code> from the closure, and we unlock further optimisations.
+</td>
+
+</tr>
+
+<tr>
+
+<td>
+<pre>
+let x = 2;
+for (let i = 0; i < 10; i = i + 1) {
+	const y = i;
+	const f = (z) => {
+		return x + y * z;
+	}
+}
+</pre>
+</td>
+
+<td>
+<img src="https://user-images.githubusercontent.com/6948096/80908829-c714ff00-8d55-11ea-9b86-6575e73509b3.png" width="300">
+</td>
+
+<td>
+<code>local#1</code> is never referenced by any closure so the local variables <code>y</code> and <code>f</code> can be placed on the stack itself.  This saves an indirection, but more importantly it allows a WebAssembly implementation to store <code>y</code> and <code>f</code> in registers instead of in addressable memory, giving us a performance boost.
+</td>
+
+</tr>
+</table>
+
+It is an open design question of whether such optimisations should be done in the frontend or in the IR (in a more general manner, because we would not know whether a struct is synthesised for a function closure).
