@@ -1,3 +1,5 @@
+[ Note: Some parts of this page is outdated.  Cadet-frontend now uses a new version of webpack, some can package things properly now.  Sourceror is now a real NPM package. ]
+
 # Building the NPM Package for Sourceror
 
 To build the NPM package, you should do
